@@ -42,7 +42,25 @@ export function mapDeal(row) {
     isComingSoon:
       row.is_coming_soon == null ? undefined : !!row.is_coming_soon,
     isExpired: row.is_expired == null ? undefined : !!row.is_expired,
+    minSpend: optionalNumber(row.min_spend),
+    saleExtraPercent: optionalNumber(row.sale_extra_percent),
+    freebieKind: ["item", "upgrade", "combo"].includes(row.freebie_kind)
+      ? row.freebie_kind
+      : null,
+    offpeakDays: Array.isArray(row.offpeak_days)
+      ? row.offpeak_days.map(Number).filter((day) => day >= 1 && day <= 7)
+      : null,
+    offpeakStart: row.offpeak_start ?? null,
+    offpeakEnd: row.offpeak_end ?? null,
+    locationName: row.location_name?.trim() || null,
+    locationAddress: row.location_address?.trim() || null,
   };
+}
+
+function optionalNumber(value) {
+  if (value == null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function useDeals() {

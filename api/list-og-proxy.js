@@ -415,14 +415,17 @@ export default async function handler(req, res) {
     const rows = await fetchTable(
       supabaseUrl,
       supabaseKey,
-      "events?select=id,title,start_time,end_time,publish_at,location_name,university_name,club_name&status=eq.approved&order=start_time.asc",
+      "events?select=id,title,start_time,end_time,publish_at,location_name,location_address,is_online,university_name,club_name&status=eq.approved&order=start_time.asc",
     );
     const items = rows
       .filter((event) => event?.id && event.title && !isFinishedEvent(event))
       .map((event) => ({
         name: event.title,
         url: `${SITE_URL}/events/${event.id}`,
-        detail: [event.university_name || event.club_name, event.location_name]
+        detail: [
+          event.university_name || event.club_name,
+          event.is_online ? "Online event" : event.location_name,
+        ]
           .filter(Boolean)
           .join(" · "),
       }));

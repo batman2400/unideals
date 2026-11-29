@@ -163,13 +163,14 @@ describe("Event Timing & Lifecycle Logic Tests", () => {
   });
 
   it("treats coming soon events as never finished", () => {
+    const now = new Date();
     const comingSoon = {
-      publish_at: "2026-09-10T00:00:00.000Z",
-      start_time: "2026-08-01T00:00:00.000Z",
-      end_time: "2026-08-02T00:00:00.000Z",
+      publish_at: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      start_time: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      end_time: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(),
     };
     assert.equal(isComingSoonEvent(comingSoon), true);
-    assert.equal(isFinishedEvent(comingSoon, referenceTime), false);
+    assert.equal(isFinishedEvent(comingSoon, now), false);
   });
 
   it("handles empty or missing event objects safely", () => {
@@ -223,14 +224,16 @@ describe("Event OG Proxy Handler End-to-End Simulation", () => {
     assert.match(res.body, /<meta name="robots" content="noindex, nofollow" \/>/);
   });
 
-  it("returns HTTP 200 with schema.org Event JSON-LD for live Beheth 2026 event", async () => {
+  it("returns HTTP 200 with schema.org Event JSON-LD for a live event", async () => {
     const res = createMockResponse();
-    await handler({ query: { id: "ec22d6c7-39b3-4f9c-9c6c-25226bd989eb" } }, res);
+    const id = "c59657eb-d799-43f5-be0b-a08439598690";
+    await handler({ query: { id } }, res);
     assert.equal(res.statusCode, 200);
     assert.match(res.body, /https:\/\/schema\.org/);
     assert.match(res.body, /"@type":"Event"/);
-    assert.match(res.body, /Beheth 2026/);
-    assert.match(res.body, /Lotus Tower/);
-    assert.match(res.body, /https:\/\/www\.unideals\.co\/events\/ec22d6c7-39b3-4f9c-9c6c-25226bd989eb/);
+    assert.match(res.body, /Data Analytics Meetup/);
+    assert.match(res.body, /Nomad/);
+    assert.match(res.body, /"@type":"Place"/);
+    assert.match(res.body, new RegExp(`https://www\\.unideals\\.co/events/${id}`));
   });
 });

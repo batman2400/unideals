@@ -31,15 +31,17 @@ export default function EventSchema({ event, canonicalUrl }) {
   const organizerName = event.club_name || event.university_name || "Uni Deals";
   const organizerUrl = event.organizer_url || event.external_registration_url || canonicalUrl;
 
-  const location = event.location_name
+  const online = Boolean(event.is_online);
+  const placeName = event.location_name || event.location_address || "";
+  const location = online || !placeName
     ? {
-        "@type": "Place",
-        name: event.location_name,
-        address: event.location_name,
-      }
-    : {
         "@type": "VirtualLocation",
         url: canonicalUrl,
+      }
+    : {
+        "@type": "Place",
+        name: event.location_name || event.location_address,
+        ...(event.location_address ? { address: event.location_address } : {}),
       };
 
   const schema = {
@@ -49,9 +51,9 @@ export default function EventSchema({ event, canonicalUrl }) {
     description: event.description || `${event.title} — a student event on Uni Deals.`,
     startDate: event.start_time,
     ...(event.end_time ? { endDate: event.end_time } : {}),
-    eventAttendanceMode: event.location_name
-      ? "https://schema.org/OfflineEventAttendanceMode"
-      : "https://schema.org/OnlineEventAttendanceMode",
+    eventAttendanceMode: online || !placeName
+      ? "https://schema.org/OnlineEventAttendanceMode"
+      : "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     image: [event.cover_image_url || DEFAULT_OG_IMAGE],
     url: canonicalUrl,

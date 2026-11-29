@@ -28,6 +28,8 @@ export default function DealOfferSchema({ deal, canonicalUrl }) {
     endTime,
     showStartDate,
     showEndDate,
+    locationName,
+    locationAddress,
   } = deal;
 
   const isInStore = type === "In-Store";
@@ -85,7 +87,13 @@ export default function DealOfferSchema({ deal, canonicalUrl }) {
         },
       ],
       ...(isInStore
-        ? { availableAtOrFrom: { "@type": "Place", name: `${brand} Stores in Sri Lanka` } }
+        ? {
+            availableAtOrFrom: {
+              "@type": "Place",
+              name: locationName || `${brand} Stores in Sri Lanka`,
+              ...(locationAddress ? { address: locationAddress } : {}),
+            },
+          }
         : {}),
       ...(showStartDate && startTime ? { validFrom: startTime } : {}),
       ...(showEndDate && endTime ? { validThrough: endTime } : {}),

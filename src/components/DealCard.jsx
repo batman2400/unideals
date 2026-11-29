@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { checkIfSaved, saveDeal, unsaveDeal } from "../lib/useDeals";
 import { formatLaunchRelative, isComingSoonDeal, isExpiredDeal } from "../lib/comingSoon";
-import { isRedundantDealCopy } from "../lib/dealOffer";
+import { compactOfferTagline, isRedundantDealCopy } from "../lib/dealOffer";
 
 /** Days remaining until endTime, or null when unavailable. */
 function getDaysLeft(endTime) {
@@ -108,6 +108,7 @@ function DealCard({
   const daysLeft =
     !comingSoon && !expired && showEndDate ? getDaysLeft(endTime) : null;
   const headline = discount || title;
+  const termsLine = compactOfferTagline(deal);
 
   const isBatchMode = batchSaved !== undefined;
   const [localSaved, setLocalSaved] = useState(false);
@@ -277,7 +278,11 @@ function DealCard({
           <h3 className="truncate font-headline text-base font-extrabold leading-tight tracking-tight text-on-background">
             {headline}
           </h3>
-          {showSubtitle ? (
+          {termsLine ? (
+            <p className="truncate text-sm font-semibold text-on-surface-variant">
+              {termsLine}
+            </p>
+          ) : showSubtitle ? (
             <p className="truncate text-sm font-semibold text-on-surface-variant">
               {subtitle}
             </p>
@@ -331,6 +336,11 @@ function DealCard({
         <h3 className="font-headline text-sm font-bold leading-snug text-on-background line-clamp-2 md:text-[15px]">
           {headline}
         </h3>
+        {termsLine ? (
+          <p className="truncate text-xs font-semibold text-on-surface-variant">
+            {termsLine}
+          </p>
+        ) : null}
         <div className="mt-0.5 flex flex-wrap gap-1.5">
           <span className="inline-flex self-start rounded-full bg-surface-container px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
             {isInStore ? "🏪 In-store" : "🌐 Online"}

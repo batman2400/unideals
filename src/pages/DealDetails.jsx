@@ -25,8 +25,15 @@ import BreadcrumbSchema from "../components/BreadcrumbSchema";
 import RelatedDeals from "../components/RelatedDeals";
 import { trackDealEvent } from "../lib/analytics";
 import { shareLink } from "../lib/share";
-import { isRedundantDealCopy } from "../lib/dealOffer";
+import {
+  defaultOfferNote,
+  fullOfferTerms,
+  isOfferWindowOpen,
+  isRedundantDealCopy,
+  nextOfferWindowLabel,
+} from "../lib/dealOffer";
 import Toast from "../components/Toast";
+import PlaceRow from "../components/PlaceRow";
 
 function formatDealDate(value) {
   const date = new Date(value);
@@ -858,6 +865,12 @@ function DealDetails() {
     !comingSoon && showStartDate && startTime ? formatDealDate(startTime) : "";
   const visibleEndLabel =
     !comingSoon && showEndDate && endTime ? formatDealDate(endTime) : "";
+  const offerTermLines = fullOfferTerms(deal);
+  const offerNote = defaultOfferNote(deal);
+  const windowOpen = isOfferWindowOpen(deal);
+  const closedNext = windowOpen ? null : nextOfferWindowLabel(deal);
+  const hoursLine =
+    offerTermLines.find((line) => line.includes("–")) ?? null;
 
   const canonicalUrl = `${SITE_URL}/deals/${deal.id}`;
   const metaTitle = `${brand} Student Discount: ${discount} | Uni Deals`;
@@ -903,6 +916,19 @@ function DealDetails() {
       verificationLoading={roleLoading}
       onOpenAuthModal={handleOpenAuthModal}
     />
+  ) : !windowOpen ? (
+    <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-low p-5 text-sm text-on-surface-variant sm:p-6 md:p-8">
+      <p className="mb-2 inline-flex items-center gap-2 font-headline font-bold text-on-background">
+        <span className="material-symbols-outlined text-xl">schedule</span>
+        Outside offer hours
+      </p>
+      <p>
+        {hoursLine
+          ? `This offer is available ${hoursLine}.`
+          : "This offer is currently outside its valid hours."}
+        {closedNext ? ` ${closedNext}.` : ""}
+      </p>
+    </div>
   ) : isInStore ? (
     <InStoreRedemption
       dealId={deal.id}
@@ -1132,6 +1158,14 @@ function DealDetails() {
                   {title}
                 </p>
               ) : null}
+              {offerTermLines.map((line) => (
+                <p key={line} className="mt-2 text-base font-bold text-on-background">
+                  {line}
+                </p>
+              ))}
+              {offerNote ? (
+                <p className="mt-2 text-sm text-on-surface-variant">{offerNote}</p>
+              ) : null}
             </div>
 
             {category ? (
@@ -1178,6 +1212,16 @@ function DealDetails() {
               <p className="mb-4 text-sm leading-relaxed text-on-surface-variant sm:text-base lg:mb-3">
                 {visibleDescription}
               </p>
+            ) : null}
+
+            {isInStore && (deal.locationName || deal.locationAddress) ? (
+              <div className="mb-4">
+                <PlaceRow
+                  label="Redeem at"
+                  name={deal.locationName}
+                  address={deal.locationAddress}
+                />
+              </div>
             ) : null}
 
             <div className="mb-4">

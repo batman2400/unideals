@@ -6,16 +6,17 @@ import {
   getPartnerBrand,
   PARTNER_BRAND_REQUIRED_MESSAGE,
 } from "../../lib/partnerBrand";
+import OfferStructureFields from "../../components/OfferStructureFields";
 import {
   buildOfferLabel,
-  getOfferValueLabel,
-  getOfferValuePlaceholder,
   isOfferValueRequired,
   OFFER_TYPE_OPTIONS,
-  validateOfferValue,
+  offerColumnPayload,
+  validateOfferDraft,
   validateSchedule,
 } from "../../lib/dealOffer";
 import { asHttpUrl } from "../../lib/httpUrl";
+import { LOCATION_ADDRESS_MAX, LOCATION_NAME_MAX, validateLocation } from "../../lib/place";
 import { uploadDealImage } from "../../lib/dealImageUpload";
 import { OFFICIAL_CATEGORIES, normalizeCategory } from "../../lib/categories";
 import DealCard from "../../components/DealCard";
@@ -45,6 +46,8 @@ const INITIAL_FORM = {
   start_time: "",
   end_time: "",
   store_url: "",
+  location_name: "",
+  location_address: "",
   show_start_date: false,
   show_end_date: false,
 };
@@ -59,6 +62,13 @@ function CreateDeal() {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [offerType, setOfferType] = useState("percentage_off");
   const [offerValue, setOfferValue] = useState("");
+  const [freebieKind, setFreebieKind] = useState("item");
+  const [minSpend, setMinSpend] = useState("");
+  const [saleExtraPercent, setSaleExtraPercent] = useState("");
+  const [offpeakEnabled, setOffpeakEnabled] = useState(false);
+  const [offpeakDays, setOffpeakDays] = useState([]);
+  const [offpeakStart, setOffpeakStart] = useState("");
+  const [offpeakEnd, setOffpeakEnd] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitStage, setSubmitStage] = useState("");
   const [error, setError] = useState("");
@@ -208,7 +218,7 @@ function CreateDeal() {
     const nextType = event.target.value;
     setOfferType(nextType);
 
-    if (!isOfferValueRequired(nextType)) {
+    if (!isOfferValueRequired(nextType, freebieKind)) {
       setOfferValue("");
     }
   };
@@ -252,11 +262,20 @@ function CreateDeal() {
     }
   };
 
-  const offerPreview = buildOfferLabel(offerType, offerValue);
-  const offerFieldError =
-    String(offerValue).trim().length > 0
-      ? validateOfferValue(offerType, offerValue)
-      : "";
+  const offerDraft = {
+    offerType,
+    offerValue,
+    freebieKind,
+    minSpend,
+    saleExtraPercent,
+    offpeakEnabled,
+    offpeakDays,
+    offpeakStart,
+    offpeakEnd,
+  };
+  const offerColumns = offerColumnPayload(offerDraft);
+  const offerPreview = offerColumns.discount || buildOfferLabel(offerType, offerValue, freebieKind);
+  const offerFieldError = validateOfferDraft(offerDraft);
   const scheduleFieldError =
     formData.start_time || formData.end_time
       ? validateSchedule(formData.start_time, formData.end_time)
@@ -315,7 +334,7 @@ function CreateDeal() {
       return;
     }
 
-    const offerError = validateOfferValue(offerType, offerValue);
+    const offerError = validateOfferDraft(offerDraft);
     if (offerError) {
       setError(offerError);
       return;
@@ -330,6 +349,18 @@ function CreateDeal() {
     const trimmedStoreUrl = String(formData.store_url || "").trim();
     if (formData.type === "Online" && trimmedStoreUrl && !asHttpUrl(trimmedStoreUrl)) {
       setError("Store URL must start with http:// or https://.");
+      return;
+    }
+
+    const isInStore = formData.type === "In-Store";
+    const locationError = isInStore
+      ? validateLocation(
+          { name: formData.location_name, address: formData.location_address },
+          { required: true, subject: "Store" },
+        )
+      : "";
+    if (locationError) {
+      setError(locationError);
       return;
     }
 
@@ -379,7 +410,13 @@ function CreateDeal() {
         title: formData.title.trim(),
         brand: effectiveBrand,
         brand_id: partnerBrandId,
-        discount: offerPreview,
+        discount: offerColumns.discount,
+        min_spend: offerColumns.min_spend,
+        sale_extra_percent: offerColumns.sale_extra_percent,
+        freebie_kind: offerColumns.freebie_kind,
+        offpeak_days: offerColumns.offpeak_days,
+        offpeak_start: offerColumns.offpeak_start,
+        offpeak_end: offerColumns.offpeak_end,
         type: formData.type,
         category: formData.category,
         image_url: effectiveImageUrl,
@@ -393,6 +430,8 @@ function CreateDeal() {
         show_end_date: !!formData.show_end_date,
         store_url:
           formData.type === "Online" ? asHttpUrl(trimmedStoreUrl) : null,
+        location_name: isInStore ? formData.location_name.trim() : null,
+        location_address: isInStore ? formData.location_address.trim() : null,
       };
 
       setSubmitStage("Saving deal...");
@@ -418,6 +457,13 @@ function CreateDeal() {
       });
       setOfferType("percentage_off");
       setOfferValue("");
+      setFreebieKind("item");
+      setMinSpend("");
+      setSaleExtraPercent("");
+      setOffpeakEnabled(false);
+      setOffpeakDays([]);
+      setOffpeakStart("");
+      setOffpeakEnd("");
       setSelectedImageFile(null);
       setSuccessMessage(
         scheduledForLater
@@ -449,6 +495,12 @@ function CreateDeal() {
     title: formData.title || "Your Deal Title",
     brand: partnerBrand || "Your Brand",
     discount: offerPreview || "Discount value",
+    minSpend: offerColumns.min_spend,
+    saleExtraPercent: offerColumns.sale_extra_percent,
+    freebieKind: offerColumns.freebie_kind,
+    offpeakDays: offerColumns.offpeak_days,
+    offpeakStart: offerColumns.offpeak_start,
+    offpeakEnd: offerColumns.offpeak_end,
     type: formData.type || "Online",
     category: formData.category || "Fashion",
     imageUrl: selectedImagePreviewUrl || "",
@@ -615,29 +667,35 @@ function CreateDeal() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold tracking-[0.15em] text-on-surface-variant uppercase mb-2">
-                    {getOfferValueLabel(offerType)}
-                  </label>
-                  {isOfferValueRequired(offerType) ? (
-                    <input
-                      name="offerValue"
-                      type="text"
-                      value={offerValue}
-                      onChange={(event) => setOfferValue(event.target.value)}
-                      disabled={submitting}
-                      placeholder={getOfferValuePlaceholder(offerType)}
-                      aria-invalid={offerFieldError ? "true" : undefined}
-                      className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg px-4 py-3 min-h-[44px] text-sm font-body focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all"
-                    />
-                  ) : (
-                    <div className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg px-4 py-3 min-h-[44px] text-sm font-body text-on-surface-variant flex items-center">
-                      Buy 1 Get 1
-                    </div>
-                  )}
-                  {offerFieldError ? (
-                    <p className="text-error text-xs font-bold mt-2">{offerFieldError}</p>
-                  ) : null}
+                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <OfferStructureFields
+                    offerType={offerType}
+                    offerValue={offerValue}
+                    onOfferValue={setOfferValue}
+                    freebieKind={freebieKind}
+                    onFreebieKind={(kind) => {
+                      setFreebieKind(kind);
+                      if (!isOfferValueRequired(offerType, kind)) setOfferValue("");
+                    }}
+                    saleExtraPercent={saleExtraPercent}
+                    onSaleExtraPercent={setSaleExtraPercent}
+                    minSpend={minSpend}
+                    onMinSpend={setMinSpend}
+                    offpeakEnabled={offpeakEnabled}
+                    onOffpeakEnabled={setOffpeakEnabled}
+                    offpeakDays={offpeakDays}
+                    onOffpeakDays={setOffpeakDays}
+                    offpeakStart={offpeakStart}
+                    onOffpeakStart={setOffpeakStart}
+                    offpeakEnd={offpeakEnd}
+                    onOffpeakEnd={setOffpeakEnd}
+                    disabled={submitting}
+                    offerFieldError={
+                      String(offerValue).trim() || saleExtraPercent || minSpend || offpeakEnabled
+                        ? offerFieldError
+                        : ""
+                    }
+                  />
                 </div>
 
                 <div>
@@ -677,6 +735,42 @@ function CreateDeal() {
                       http or https only. Shown after the student reveals the promo code.
                     </p>
                   </div>
+                )}
+
+                {formData.type === "In-Store" && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold tracking-[0.15em] text-on-surface-variant uppercase mb-2">
+                        Store name
+                      </label>
+                      <input
+                        name="location_name"
+                        value={formData.location_name}
+                        onChange={onChange}
+                        disabled={submitting}
+                        maxLength={LOCATION_NAME_MAX}
+                        placeholder="e.g. Cargills Food City"
+                        className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg px-4 py-3 min-h-[44px] text-sm font-body focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold tracking-[0.15em] text-on-surface-variant uppercase mb-2">
+                        Address
+                      </label>
+                      <input
+                        name="location_address"
+                        value={formData.location_address}
+                        onChange={onChange}
+                        disabled={submitting}
+                        maxLength={LOCATION_ADDRESS_MAX}
+                        placeholder="Street, city"
+                        className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg px-4 py-3 min-h-[44px] text-sm font-body focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all"
+                      />
+                      <p className="text-[11px] text-on-surface-variant/70 mt-2 font-bold tracking-wide uppercase">
+                        Students can open this in Maps, so include the street and city.
+                      </p>
+                    </div>
+                  </>
                 )}
               </div>
 

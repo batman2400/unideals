@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useRoleContext } from "../../lib/RoleContext";
 import PortalLayout from "../../layouts/PortalLayout";
+import { formatPlace } from "../../lib/place";
 
 function AdminPendingEvents() {
   const { role, loading: roleLoading } = useRoleContext();
@@ -298,10 +299,19 @@ function AdminPendingEvents() {
                         </span>
                       </div>
                     )}
-                    {event.location_name && (
+                    {(event.is_online || event.location_name || event.location_address) && (
                       <div className="flex items-center gap-2 text-sm text-on-surface-variant">
-                        <span className="material-symbols-outlined text-[16px]">location_on</span>
-                        <span className="truncate">{event.location_name}</span>
+                        <span className="material-symbols-outlined text-[16px]">
+                          {event.is_online ? "language" : "location_on"}
+                        </span>
+                        <span className="truncate">
+                          {event.is_online
+                            ? "Online event"
+                            : formatPlace({
+                                name: event.location_name,
+                                address: event.location_address,
+                              })}
+                        </span>
                       </div>
                     )}
                   </div>

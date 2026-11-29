@@ -5,6 +5,7 @@ import { useRoleContext } from "../lib/RoleContext";
 import { supabase } from "../lib/supabaseClient";
 import { uploadEventImage } from "../lib/eventImageUpload";
 import { asHttpUrl } from "../lib/httpUrl";
+import { LOCATION_ADDRESS_MAX, LOCATION_NAME_MAX, validateLocation } from "../lib/place";
 import DateTimeFields, { combineLocalDateAndTime } from "../components/DateTimeFields";
 import ImageCropModal from "../components/ImageCropModal";
 import { EVENT_ASPECT_OPTIONS } from "../lib/imageCropUtils";
@@ -19,6 +20,8 @@ const EMPTY_FORM = {
   publish_date: "",
   publish_clock: "",
   location_name: "",
+  location_address: "",
+  is_online: false,
   category: "social",
   university_name: "",
   club_name: "",
@@ -37,7 +40,13 @@ function validateEventForm(formData) {
   }
 
   if (!formData.university_name.trim()) return "Add the university name.";
-  if (!formData.location_name.trim()) return "Add a location.";
+  if (!formData.is_online) {
+    const locationError = validateLocation(
+      { name: formData.location_name, address: formData.location_address },
+      { required: true, requireAddress: false, subject: "Venue" },
+    );
+    if (locationError) return locationError;
+  }
 
   const startIso = combineLocalDateAndTime(formData.start_date, formData.start_clock);
   if (!startIso) return "Please pick a start date and time.";
@@ -257,7 +266,9 @@ function CreateEvent() {
         p_start_time: startIso,
         p_end_time: endIso,
         p_publish_at: publishIso,
-        p_location_name: formData.location_name.trim() || null,
+        p_location_name: formData.is_online ? null : formData.location_name.trim() || null,
+        p_location_address: formData.is_online ? null : formData.location_address.trim() || null,
+        p_is_online: Boolean(formData.is_online),
         p_category: formData.category || "social",
         p_university_name: formData.university_name.trim() || null,
         p_club_name: formData.club_name.trim() || null,
@@ -279,6 +290,8 @@ function CreateEvent() {
             end_time: rpcArgs.p_end_time,
             publish_at: rpcArgs.p_publish_at || new Date().toISOString(),
             location_name: rpcArgs.p_location_name,
+            location_address: rpcArgs.p_location_address,
+            is_online: rpcArgs.p_is_online,
             category: rpcArgs.p_category,
             university_name: rpcArgs.p_university_name,
             club_name: rpcArgs.p_club_name,
@@ -475,19 +488,53 @@ function CreateEvent() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Location</label>
-              <input
-                type="text"
-                name="location_name"
-                value={formData.location_name}
-                onChange={handleChange}
-                placeholder="e.g. Main Auditorium"
-                required
-                className="w-full bg-surface border border-outline-variant/30 rounded-xl px-4 py-3 min-h-[48px] text-sm text-on-background focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-              />
+          <label className="flex items-center justify-between gap-4 rounded-xl border border-outline-variant/30 bg-surface px-4 py-3">
+            <span className="text-sm font-medium text-on-background">
+              This is an online event (no physical venue)
+            </span>
+            <input
+              type="checkbox"
+              checked={formData.is_online}
+              onChange={(event) =>
+                setFormData((prev) => ({ ...prev, is_online: event.target.checked }))
+              }
+              className="h-5 w-5 rounded border-outline-variant/40 text-primary focus:ring-primary/30"
+            />
+          </label>
+
+          {!formData.is_online ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Venue</label>
+                <input
+                  type="text"
+                  name="location_name"
+                  value={formData.location_name}
+                  onChange={handleChange}
+                  placeholder="e.g. Main Auditorium"
+                  maxLength={LOCATION_NAME_MAX}
+                  className="w-full bg-surface border border-outline-variant/30 rounded-xl px-4 py-3 min-h-[48px] text-sm text-on-background focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Address (optional)</label>
+                <input
+                  type="text"
+                  name="location_address"
+                  value={formData.location_address}
+                  onChange={handleChange}
+                  placeholder="e.g. University of Colombo, Reid Ave, Colombo 7"
+                  maxLength={LOCATION_ADDRESS_MAX}
+                  className="w-full bg-surface border border-outline-variant/30 rounded-xl px-4 py-3 min-h-[48px] text-sm text-on-background focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                />
+                <p className="text-[11px] text-on-surface-variant/70 mt-2 font-bold tracking-wide uppercase">
+                  Attendees can open this in Maps, so include the campus or street.
+                </p>
+              </div>
             </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Target Audience</label>
               <select
@@ -680,8 +727,12 @@ function CreateEvent() {
                     </h3>
 
                     <div className="flex items-center gap-2 text-on-surface-variant text-sm mb-4">
-                      <span className="material-symbols-outlined text-[18px]">location_on</span>
-                      <span className="truncate">{formData.location_name || "Event Location"}</span>
+                      <span className="material-symbols-outlined text-[18px]">
+                        {formData.is_online ? "language" : "location_on"}
+                      </span>
+                      <span className="truncate">
+                        {formData.is_online ? "Online event" : formData.location_name || "Event Location"}
+                      </span>
                     </div>
 
                     <p className="text-on-surface-variant text-sm line-clamp-3 mb-6 flex-1 min-h-[60px]">

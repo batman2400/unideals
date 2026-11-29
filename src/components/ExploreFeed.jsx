@@ -110,6 +110,10 @@ function ExploreFeed({ searchQuery = "" }) {
         event.category?.toLowerCase().includes(normalizedQuery) ||
         event.university_name?.toLowerCase().includes(normalizedQuery) ||
         event.location_name?.toLowerCase().includes(normalizedQuery) ||
+        event.location_address?.toLowerCase().includes(normalizedQuery) ||
+        (event.is_online &&
+          normalizedQuery.length >= 4 &&
+          "online event".includes(normalizedQuery)) ||
         event.description?.toLowerCase().includes(normalizedQuery),
     );
   }, [events, normalizedQuery]);

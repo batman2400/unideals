@@ -4,6 +4,7 @@ import {
   isComingSoonEvent,
   isFinishedEvent,
 } from "../lib/comingSoon";
+import { eventPlaceLabel } from "../lib/place";
 
 function formatDateTime(dateString) {
   if (!dateString) return "";
@@ -98,9 +99,9 @@ export function EventCardCompact({ event }) {
           <p className="text-xs text-sky-700 line-clamp-1">
             Unlocks {publishLabel}
           </p>
-        ) : event.location_name ? (
+        ) : eventPlaceLabel(event) ? (
           <p className="text-xs text-on-surface-variant line-clamp-1">
-            {event.location_name}
+            {eventPlaceLabel(event)}
           </p>
         ) : null}
       </div>
@@ -217,14 +218,14 @@ export default function EventCard({ event }) {
               <span>Listing unlocks {publishLabel}</span>
             </div>
           )}
-          {event.location_name && (
+          {eventPlaceLabel(event) ? (
             <div className="flex items-center gap-2 text-sm text-on-surface-variant">
               <span className="material-symbols-outlined text-[18px]">
-                location_on
+                {event.is_online ? "language" : "location_on"}
               </span>
-              <span className="line-clamp-1">{event.location_name}</span>
+              <span className="line-clamp-1">{eventPlaceLabel(event)}</span>
             </div>
-          )}
+          ) : null}
         </div>
 
         <span className="w-full py-3.5 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 transition-all bg-surface-container border border-outline-variant/20 text-on-surface group-hover:bg-primary group-hover:text-on-primary group-hover:border-primary group-hover:shadow-md">

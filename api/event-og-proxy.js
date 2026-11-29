@@ -138,16 +138,21 @@ export default async function handler(req, res) {
     const organizerName = event.club_name || event.university_name || "Uni Deals";
     const organizerUrl = event.organizer_url || event.external_registration_url || canonicalUrl;
 
-    const location = event.location_name
+    const online = Boolean(event.is_online);
+    const placeName = event.location_name || event.location_address || "";
+    const location = online || !placeName
       ? {
-          "@type": "Place",
-          "name": event.location_name,
-          "address": event.location_name,
-        }
-      : {
           "@type": "VirtualLocation",
           "url": canonicalUrl,
+        }
+      : {
+          "@type": "Place",
+          "name": event.location_name || event.location_address,
+          ...(event.location_address ? { "address": event.location_address } : {}),
         };
+    const locationLabel = online
+      ? "Online event"
+      : [event.location_name, event.location_address].filter(Boolean).join(", ") || "Online / Virtual";
 
     const schema = {
       "@context": "https://schema.org",
@@ -156,9 +161,9 @@ export default async function handler(req, res) {
       "description": rawDescription,
       "startDate": event.start_time,
       ...(event.end_time ? { "endDate": event.end_time } : {}),
-      "eventAttendanceMode": event.location_name
-        ? "https://schema.org/OfflineEventAttendanceMode"
-        : "https://schema.org/OnlineEventAttendanceMode",
+      "eventAttendanceMode": online || !placeName
+        ? "https://schema.org/OnlineEventAttendanceMode"
+        : "https://schema.org/OfflineEventAttendanceMode",
       "eventStatus": "https://schema.org/EventScheduled",
       "image": [rawImage],
       "url": canonicalUrl,
@@ -209,7 +214,7 @@ export default async function handler(req, res) {
     <article>
       <header>
         <p><strong>Organizer:</strong> ${escapeHtml(organizerName)}</p>
-        <p><strong>Location:</strong> ${escapeHtml(event.location_name || "Online / Virtual")}</p>
+        <p><strong>Location:</strong> ${escapeHtml(locationLabel)}</p>
         <h1>${title}</h1>
       </header>
       <section>

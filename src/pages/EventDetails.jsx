@@ -11,6 +11,8 @@ import { asHttpUrl } from "../lib/httpUrl";
 import { SITE_URL, DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_WIDTH, DEFAULT_OG_IMAGE_HEIGHT } from "../lib/seo";
 import { useRoleContext } from "../lib/RoleContext";
 import EventSchema from "../components/EventSchema";
+import PlaceRow from "../components/PlaceRow";
+import { eventIsOnline } from "../lib/place";
 import BreadcrumbSchema from "../components/BreadcrumbSchema";
 
 export default function EventDetails() {
@@ -244,16 +246,22 @@ export default function EventDetails() {
               </div>
             </div>
 
-            {event.location_name && (
+            {eventIsOnline(event) ? (
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary-container/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <span className="material-symbols-outlined text-primary">location_on</span>
+                  <span className="material-symbols-outlined text-primary">language</span>
                 </div>
                 <div>
                   <p className="text-sm font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Where</p>
-                  <p className="text-on-background font-medium">{event.location_name}</p>
+                  <p className="text-on-background font-medium">Online event</p>
                 </div>
               </div>
+            ) : (
+              <PlaceRow
+                label="Where"
+                name={event.location_name}
+                address={event.location_address}
+              />
             )}
             
             <div className="flex items-start gap-3">
