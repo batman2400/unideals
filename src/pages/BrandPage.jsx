@@ -135,6 +135,10 @@ export default function BrandPage() {
             <meta property="og:image:height" content={DEFAULT_OG_IMAGE_HEIGHT} />
           </>
         ) : null}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={brandImage} />
       </Helmet>
 
       {brandName && (

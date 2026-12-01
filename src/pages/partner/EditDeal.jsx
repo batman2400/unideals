@@ -280,6 +280,11 @@ function EditDeal() {
   };
   const offerColumns = offerColumnPayload(offerDraft);
   const offerPreview = offerColumns.discount;
+  const offerFieldError = validateOfferDraft(offerDraft);
+  const scheduleFieldError =
+    formData.start_time || formData.end_time
+      ? validateSchedule(formData.start_time, formData.end_time)
+      : "";
 
   const validate = () => {
     const requiredKeys = [
@@ -598,6 +603,11 @@ function EditDeal() {
               offpeakEnd={offpeakEnd}
               onOffpeakEnd={setOffpeakEnd}
               disabled={saving}
+              offerFieldError={
+                String(offerValue).trim() || saleExtraPercent || minSpend || offpeakEnabled
+                  ? offerFieldError
+                  : ""
+              }
             />
           </div>
 
@@ -740,8 +750,12 @@ function EditDeal() {
               value={formData.end_time}
               onChange={onChange}
               disabled={saving}
+              aria-invalid={scheduleFieldError ? "true" : undefined}
               className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg px-4 py-3 text-sm font-body focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all appearance-auto"
             />
+            {scheduleFieldError ? (
+              <p className="text-error text-xs font-bold mt-2">{scheduleFieldError}</p>
+            ) : null}
             <label className="mt-3 flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"

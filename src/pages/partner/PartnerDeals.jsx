@@ -149,15 +149,25 @@ function PartnerDeals({ finishedOnly = false }) {
       setActingDealId(dealId);
       setError("");
 
-      const { error: updateError } = await supabase
+      const { data: updatedDeal, error: updateError } = await supabase
         .from("deals")
         .update({ status: newStatus })
         .eq("id", dealId)
-        .eq("brand_id", partnerBrandId);
+        .eq("brand_id", partnerBrandId)
+        .select("id, status")
+        .maybeSingle();
 
       if (!isMountedRef.current) return;
       if (updateError) {
         setError(updateError.message);
+        setActingDealId(null);
+        return;
+      }
+
+      if (!updatedDeal || updatedDeal.status !== newStatus) {
+        setError(
+          "Could not update deal status. Make sure the latest database migration is applied and try again.",
+        );
         setActingDealId(null);
         return;
       }

@@ -115,13 +115,14 @@ function PrivacyPolicy() {
             Partner and admin users who scan in-store tickets may grant camera
             access on the partner scanner. Camera frames are processed on the
             device to read QR codes. We do not upload a live video stream of
-            the scan.
+            the scan. The app does not use the microphone.
           </p>
           <p className="mt-3">
             The mobile app may store Expo push tokens on your account so we can
-            send optional deal or event alerts. You can disable notifications
-            in the device settings. Tokens are removed when you delete your
-            account.
+            send optional deal or event alerts. On Android those alerts are sent
+            with Firebase Cloud Messaging. On iPhone they are sent with Apple
+            Push Notification service. You can disable notifications in the
+            device settings. Tokens are removed when you delete your account.
           </p>
         </section>
 
@@ -147,9 +148,12 @@ function PrivacyPolicy() {
             Deals shown on Uni Deals are provided by third-party partners. We
             may share only the minimum necessary information with trusted
             service providers and infrastructure vendors for hosting,
-            authentication, analytics, and communications. Partner businesses
-            are independently responsible for how they handle transactions and
-            redemptions under their own policies.
+            authentication, analytics, and communications. Those providers
+            include Supabase, Expo, Google (including Firebase for Android
+            notifications and website analytics), and Apple (iPhone push
+            notifications). Partner businesses are independently responsible for
+            how they handle transactions and redemptions under their own
+            policies.
           </p>
         </section>
 

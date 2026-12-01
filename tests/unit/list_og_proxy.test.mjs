@@ -76,6 +76,20 @@ describe("list hub bot HTML", () => {
     assert.match(res.body, /How do I verify my student status/);
   });
 
+  it("privacy and terms include October 12, 2026 date, mobile push disclosures, and OG dimensions", async () => {
+    const privacy = mockRes();
+    await handler({ query: { type: "privacy" } }, privacy);
+    assert.match(privacy.body, /October 12, 2026/);
+    assert.match(privacy.body, /Apple Push Notification service/);
+    assert.match(privacy.body, /Firebase Cloud Messaging/);
+    assert.match(privacy.body, /<meta property="og:image:width" content="1200" \/>/);
+
+    const terms = mockRes();
+    await handler({ query: { type: "terms" } }, terms);
+    assert.match(terms.body, /October 12, 2026/);
+    assert.match(terms.body, /Global student perks/);
+  });
+
   it("unknown type is noindex", async () => {
     const res = mockRes();
     await handler({ query: { type: "nope" } }, res);

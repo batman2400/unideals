@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { invokeAuthedFunction } from "../../lib/authSession";
 import { useRoleContext } from "../../lib/RoleContext";
 import PortalLayout from "../../layouts/PortalLayout";
 import { formatPlace } from "../../lib/place";
@@ -104,17 +105,19 @@ function AdminPendingEvents() {
       setActingEventId(null);
 
       if (action === "approve" && target) {
-        const { error: mailError } = await supabase.functions.invoke(
-          "send-event-approved",
-          {
-            body: {
-              record: { ...target, status: "approved" },
+        try {
+          const { error: mailError } = await invokeAuthedFunction(
+            "send-event-approved",
+            {
+              record: { id: target.id, status: "approved" },
               old_record: { status: target.status },
             },
-          },
-        );
-        if (mailError) {
-          console.error("Could not send event approval email:", mailError);
+          );
+          if (mailError) {
+            console.error("Could not send event approval email:", mailError);
+          }
+        } catch (mailErr) {
+          console.error("Could not send event approval email:", mailErr);
         }
       }
 

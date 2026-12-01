@@ -63,6 +63,17 @@ function normalizePath(pathname) {
 }
 
 const SPA_SHELL_HEADER = "x-unideals-spa-shell";
+const EDGE_FETCH_TIMEOUT_MS = 2000;
+
+async function fetchWithEdgeTimeout(url, options = {}, timeoutMs = EDGE_FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * SPA index with HTTP 404. Injects noindex and drops the homepage canonical
@@ -201,7 +212,7 @@ export default async function middleware(request) {
     }
 
     try {
-      const res = await fetch(
+      const res = await fetchWithEdgeTimeout(
         `${supabaseUrl}/rest/v1/rpc/get_public_deal_by_id`,
         {
           method: "POST",
@@ -238,7 +249,7 @@ export default async function middleware(request) {
     const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
     if (supabaseUrl && supabaseAnonKey) {
       try {
-        const res = await fetch(
+        const res = await fetchWithEdgeTimeout(
           `${supabaseUrl}/rest/v1/student_perks?id=eq.${perkId}&is_active=eq.true&select=id`,
           {
             headers: {

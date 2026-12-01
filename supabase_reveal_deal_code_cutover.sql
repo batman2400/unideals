@@ -2,9 +2,10 @@
 -- UniDeals — Stop sending student promo codes on deal load
 --
 -- DO NOT APPLY until:
---   1. supabase_reveal_deal_code.sql is live
+--   1. supabase_reveal_deal_code.sql AND supabase_shared_health_and_offers.sql are live
 --   2. Website Reveal uses reveal_online_deal_code
---   3. The store app that calls reveal_online_deal_code is shipped
+--   3. BOTH Google Play Store AND Apple App Store (id6818631055) store
+--      builds that call reveal_online_deal_code are shipped
 --
 -- Older app builds that still read redemption_code from
 -- get_public_deal_by_id will show a blank online code after this.
@@ -33,7 +34,15 @@ RETURNS TABLE (
   show_start_date BOOLEAN,
   show_end_date BOOLEAN,
   is_coming_soon BOOLEAN,
-  is_expired BOOLEAN
+  is_expired BOOLEAN,
+  location_name TEXT,
+  location_address TEXT,
+  min_spend NUMERIC,
+  sale_extra_percent INTEGER,
+  freebie_kind TEXT,
+  offpeak_days INTEGER[],
+  offpeak_start TIME,
+  offpeak_end TIME
 )
 LANGUAGE plpgsql
 STABLE
@@ -109,7 +118,15 @@ BEGIN
     d.show_start_date,
     d.show_end_date,
     (d.start_time IS NOT NULL AND d.start_time > now()) AS is_coming_soon,
-    (d.end_time IS NOT NULL AND d.end_time < now()) AS is_expired
+    (d.end_time IS NOT NULL AND d.end_time < now()) AS is_expired,
+    d.location_name,
+    d.location_address,
+    d.min_spend,
+    d.sale_extra_percent,
+    d.freebie_kind,
+    d.offpeak_days,
+    d.offpeak_start,
+    d.offpeak_end
   FROM public.deals d
   WHERE d.status = 'approved'
     AND d.id = target_deal_id

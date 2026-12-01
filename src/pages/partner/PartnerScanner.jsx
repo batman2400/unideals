@@ -80,8 +80,9 @@ function PartnerScanner() {
     setError("");
     setResult(null);
 
+    const payload = String(code ?? "").trim();
+
     try {
-      const payload = String(code ?? "").trim();
       if (payload.toLowerCase().startsWith("unideals://student/")) {
         setResult({
           result: "invalid",

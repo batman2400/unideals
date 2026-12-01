@@ -552,6 +552,7 @@ function Profile({ isLoggedIn, user }) {
   if (!isLoggedIn) return <Navigate to="/" replace />;
 
   const hasLinkedBrand = role === "partner" && Boolean(activeBrand?.id);
+  const isUnlinkedPartner = role === "partner" && !hasLinkedBrand;
 
   // Without this, partners and admins briefly render the student card while
   // the role / brand assignment resolves.
@@ -609,7 +610,9 @@ function Profile({ isLoggedIn, user }) {
           <h1 className="font-headline font-extrabold text-2xl tracking-tighter text-on-background">
             {hasLinkedBrand
               ? (activeBrand.name || profileData.fullName?.split(" ")[0] || "Partner")
-              : (profileData.fullName?.split(" ")[0] || "Student")}
+              : isUnlinkedPartner
+                ? (profileData.fullName?.split(" ")[0] || "Partner")
+                : (profileData.fullName?.split(" ")[0] || "Student")}
           </h1>
           {userEmail ? (
             <p className="mt-1 text-xs text-on-surface-variant font-medium truncate max-w-[16rem]">
@@ -621,6 +624,11 @@ function Profile({ isLoggedIn, user }) {
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface-variant bg-surface-container px-2.5 py-1 rounded-full">
                 <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                 Checking status
+              </span>
+            ) : isUnlinkedPartner ? (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#d4a017] bg-[#d4a017]/10 px-2.5 py-1 rounded-full">
+                <span className="material-symbols-outlined text-[14px]">storefront</span>
+                Partner (Brand Pending)
               </span>
             ) : isVerified || role === "admin" || hasLinkedBrand ? (
               <span className="inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
@@ -726,6 +734,28 @@ function Profile({ isLoggedIn, user }) {
             >
               <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
               Open Ticket Scanner
+            </Link>
+          </div>
+        </div>
+      ) : isUnlinkedPartner ? (
+        <div className="mt-8 id-card-glass rounded-2xl p-5 md:p-6 w-full max-w-sm mx-auto lg:mx-0 shadow-xl border border-outline-variant/20 flex flex-col gap-4">
+          <p className="text-[10px] font-bold tracking-[0.18em] text-primary uppercase">Partner Account</p>
+          <p className="text-sm text-on-surface-variant leading-relaxed">
+            Your partner role is active, and your brand profile has not been linked yet. Contact the Uni Deals team if your brand is still awaiting assignment.
+          </p>
+          <div className="pt-2 border-t border-outline-variant/10 flex flex-col gap-2 w-full">
+            <Link
+              to="/partner"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded-xl font-headline font-bold text-sm hover:bg-primary/90 transition-all shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[18px]">storefront</span>
+              Open Partner Portal
+            </Link>
+            <Link
+              to="/contact?type=partner"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-surface-container text-on-surface border border-outline-variant/30 rounded-xl font-headline font-bold text-sm hover:bg-surface-container-high transition-colors"
+            >
+              Contact Partner Support
             </Link>
           </div>
         </div>
@@ -1028,6 +1058,27 @@ function Profile({ isLoggedIn, user }) {
                 </div>
               </div>
             )}
+          </div>
+        ) : isUnlinkedPartner ? (
+          <div className="w-full bg-surface rounded-2xl p-6 shadow-sm border border-outline-variant/20 space-y-4">
+            <h3 className="font-headline font-bold text-base text-on-background">Partner Account</h3>
+            <p className="text-sm text-on-surface-variant leading-relaxed">
+              No brand is linked to this partner account yet. Once an admin links your brand, you can manage offers, brand details, and scan redemption tickets here.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/partner"
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded-xl font-headline font-bold text-sm hover:bg-primary/90 transition-all"
+              >
+                Open Partner Portal
+              </Link>
+              <Link
+                to="/contact?type=partner"
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container text-on-surface rounded-xl font-headline font-bold text-sm hover:bg-surface-container-high transition-all"
+              >
+                Contact Support
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="w-full bg-gray-50 rounded-2xl p-6 shadow-sm border border-outline-variant/20 relative">

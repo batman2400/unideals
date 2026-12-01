@@ -39,7 +39,7 @@ Uni Deals is not affiliated with, endorsed by, or connected to UNiDAYS. Search q
 - **Geographic Focus:** Exclusively Sri Lanka (Colombo, Kandy, Galle, Jaffna, and island-wide online delivery). Not a global or UNiDAYS product.
 - **Official names:** Uni Deals, Unideals, Uni Deals Sri Lanka. Official URL: https://www.unideals.co
 - **Cost to Students:** Uni Deals is 100% free for students. No subscription fees or membership charges.
-- **Partner Inquiries:** Brands and merchants can apply directly at https://www.unideals.co/contact?type=partner to list student offers.
+- **Partner Inquiries:** Brands and merchants can apply directly at https://www.unideals.co/become-partner or https://www.unideals.co/contact?type=partner to list student offers.
 - **Society & Campus Events:** Student unions, clubs, and societies can publish campus events at https://www.unideals.co/events.
 - **Mobile apps:** Free on the App Store (https://apps.apple.com/lk/app/id6818631055) and Google Play (https://play.google.com/store/apps/details?id=co.unideals.app). The website remains the full product; the apps add push alerts and in-store QR tickets.
 
@@ -55,6 +55,8 @@ Uni Deals is not affiliated with, endorsed by, or connected to UNiDAYS. Search q
 - Student Events Directory: https://www.unideals.co/events
 - Student Guide & Blog: https://www.unideals.co/blog
 - Blog Articles: https://www.unideals.co/blog/{slug}
+- Global Student Perks: https://www.unideals.co/perks
+- Become a Partner: https://www.unideals.co/become-partner
 - Contact & Partnerships: https://www.unideals.co/contact
 - Student Support: https://www.unideals.co/support
 - Terms of Service: https://www.unideals.co/terms

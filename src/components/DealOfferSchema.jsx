@@ -72,7 +72,7 @@ export default function DealOfferSchema({ deal, canonicalUrl }) {
       },
       eligibleCustomerType: {
         "@type": "Audience",
-        audienceType: "Verified Sri Lankan university students",
+        audienceType: "Verified Sri Lankan students",
       },
       additionalProperty: [
         {
@@ -83,7 +83,7 @@ export default function DealOfferSchema({ deal, canonicalUrl }) {
         {
           "@type": "PropertyValue",
           name: "Eligibility",
-          value: "Verified Sri Lankan university students (.ac.lk email required)",
+          value: "Verified Sri Lankan students (university email or approved student ID)",
         },
       ],
       ...(isInStore

@@ -88,6 +88,12 @@ describe("known app paths", () => {
     assert.match(source, /return spaNotFound\(request\)/);
   });
 
+  it("bounds Edge Supabase fetches with AbortController timeouts", () => {
+    const source = fs.readFileSync(new URL("../../middleware.js", import.meta.url), "utf8");
+    assert.match(source, /fetchWithEdgeTimeout/);
+    assert.match(source, /new AbortController\(\)/);
+  });
+
   it("keeps /become-partner from the hard-load 404", () => {
     const source = fs.readFileSync(new URL("../../middleware.js", import.meta.url), "utf8");
     assert.match(source, /"\/become-partner"/);
@@ -218,22 +224,79 @@ describe("Event OG Proxy Handler End-to-End Simulation", () => {
   });
 
   it("returns HTTP 404 with noindex for non-existent UUID (never 500)", async () => {
-    const res = createMockResponse();
-    await handler({ query: { id: "00000000-0000-0000-0000-000000000000" } }, res);
-    assert.equal(res.statusCode, 404);
-    assert.match(res.body, /<meta name="robots" content="noindex, nofollow" \/>/);
+    const originalFetch = globalThis.fetch;
+    const prevUrl = process.env.VITE_SUPABASE_URL;
+    const prevKey = process.env.VITE_SUPABASE_ANON_KEY;
+    process.env.VITE_SUPABASE_URL = "https://example.supabase.co";
+    process.env.VITE_SUPABASE_ANON_KEY = "test-anon-key";
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    try {
+      const res = createMockResponse();
+      await handler({ query: { id: "00000000-0000-0000-0000-000000000000" } }, res);
+      assert.equal(res.statusCode, 404);
+      assert.match(res.body, /<meta name="robots" content="noindex, nofollow" \/>/);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (prevUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+      else process.env.VITE_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.VITE_SUPABASE_ANON_KEY;
+      else process.env.VITE_SUPABASE_ANON_KEY = prevKey;
+    }
   });
 
   it("returns HTTP 200 with schema.org Event JSON-LD for a live event", async () => {
-    const res = createMockResponse();
     const id = "c59657eb-d799-43f5-be0b-a08439598690";
-    await handler({ query: { id } }, res);
-    assert.equal(res.statusCode, 200);
-    assert.match(res.body, /https:\/\/schema\.org/);
-    assert.match(res.body, /"@type":"Event"/);
-    assert.match(res.body, /Data Analytics Meetup/);
-    assert.match(res.body, /Nomad/);
-    assert.match(res.body, /"@type":"Place"/);
-    assert.match(res.body, new RegExp(`https://www\\.unideals\\.co/events/${id}`));
+    const now = Date.now();
+    const liveEventFixture = [
+      {
+        id,
+        title: "Data Analytics Meetup",
+        description: "Hands-on campus workshop.",
+        start_time: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 28 * 60 * 60 * 1000).toISOString(),
+        publish_at: new Date(now - 60 * 60 * 1000).toISOString(),
+        location_name: "Nomad",
+        location_address: "Colombo 03",
+        is_online: false,
+        category: "academic",
+        cover_image_url: null,
+        university_name: "University of Colombo",
+        club_name: "Data Society",
+        target_audience: "all_students",
+        external_registration_url: null,
+        status: "approved",
+      },
+    ];
+    const originalFetch = globalThis.fetch;
+    const prevUrl = process.env.VITE_SUPABASE_URL;
+    const prevKey = process.env.VITE_SUPABASE_ANON_KEY;
+    process.env.VITE_SUPABASE_URL = "https://example.supabase.co";
+    process.env.VITE_SUPABASE_ANON_KEY = "test-anon-key";
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(liveEventFixture), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    try {
+      const res = createMockResponse();
+      await handler({ query: { id } }, res);
+      assert.equal(res.statusCode, 200);
+      assert.match(res.body, /https:\/\/schema\.org/);
+      assert.match(res.body, /"@type":"Event"/);
+      assert.match(res.body, /Data Analytics Meetup/);
+      assert.match(res.body, /Nomad/);
+      assert.match(res.body, /"@type":"Place"/);
+      assert.match(res.body, new RegExp(`https://www\\.unideals\\.co/events/${id}`));
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (prevUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+      else process.env.VITE_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.VITE_SUPABASE_ANON_KEY;
+      else process.env.VITE_SUPABASE_ANON_KEY = prevKey;
+    }
   });
 });

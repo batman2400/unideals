@@ -197,8 +197,8 @@ function DealCard({
           ? "absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           : "h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
       }
-      width={isHero ? 800 : 640}
-      height={isHero ? 1000 : 640}
+      width={isHero ? 1280 : 640}
+      height={isHero ? 720 : 360}
     />
   ) : (
     <div

@@ -258,7 +258,7 @@ function Deals({ searchQuery }) {
                 {scheduleTab === "coming_soon"
                   ? "No coming soon deals"
                   : scheduleTab === "current"
-                    ? "No current deals"
+                    ? "No live deals"
                     : "No deals found"}
               </p>
               <p className="text-sm text-on-surface-variant">
