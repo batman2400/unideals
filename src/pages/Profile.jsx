@@ -127,6 +127,7 @@ function Profile({ isLoggedIn, user }) {
     isVerificationExpired,
     isVerificationExpiringSoon,
     verifiedAt,
+    error: roleError,
   } = useRoleContext();
 
   // ── Avatar upload ───────────────────────────────────
@@ -635,6 +636,11 @@ function Profile({ isLoggedIn, user }) {
                 <span className="material-symbols-outlined text-[14px]">verified</span>
                 {role === "admin" ? "Verified Admin" : hasLinkedBrand ? "Verified Brand" : "Verified Student"}
               </span>
+            ) : roleError ? (
+              <button onClick={refreshRole} className="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant bg-surface-container px-2.5 py-1 rounded-full hover:bg-surface-container-high transition-colors min-h-[44px]">
+                <span className="material-symbols-outlined text-[14px]">refresh</span>
+                Couldn't check status
+              </button>
             ) : isVerificationExpired ? (
               <button onClick={() => { setVerificationOpen(true); scrollToSettings(); }} className="inline-flex items-center gap-1 text-xs font-bold text-[#d4a017] bg-[#d4a017]/10 px-2.5 py-1 rounded-full hover:bg-[#d4a017]/20 transition-colors min-h-[44px]">
                 <span className="material-symbols-outlined text-[14px]">event_busy</span>
@@ -768,9 +774,11 @@ function Profile({ isLoggedIn, user }) {
                 ? "…"
                 : isVerified
                   ? "Active"
-                  : isVerificationExpired
-                    ? "Expired"
-                    : "Inactive"}
+                  : roleError
+                    ? "Unknown"
+                    : isVerificationExpired
+                      ? "Expired"
+                      : "Inactive"}
             </span>
           </div>
           <div className="flex items-center gap-4 flex-1 w-full">
@@ -839,9 +847,11 @@ function Profile({ isLoggedIn, user }) {
           ) : (
             <div className="w-full flex items-center gap-2 pt-4 border-t border-outline-variant/20 text-xs text-on-surface-variant">
               <span className="material-symbols-outlined text-base">lock</span>
-              {isVerificationExpired
-                ? "Re-verify for this year to activate your pass"
-                : "Verify your student status to activate your pass"}
+              {roleError
+                ? "We couldn't check your verification. Tap the status above to try again."
+                : isVerificationExpired
+                  ? "Re-verify for this year to activate your pass"
+                  : "Verify your student status to activate your pass"}
             </div>
           )}
         </div>

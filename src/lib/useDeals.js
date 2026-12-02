@@ -110,6 +110,35 @@ export function useDeals() {
   return { deals, loading, error };
 }
 
+function isDealRpcTypeMismatch(error) {
+  return /structure of query does not match function result type/i.test(
+    error?.message || "",
+  );
+}
+
+/**
+ * If the by-id function is ever recreated with the wrong column types
+ * (numeric sale percent, smallint off-peak days), fall back to the list
+ * RPC. It has the same public fields and omits the redemption code.
+ */
+async function fetchPublicDealRow(id) {
+  const byId = await supabase.rpc("get_public_deal_by_id", {
+    target_deal_id: id,
+  });
+  if (!isDealRpcTypeMismatch(byId.error)) {
+    const row = Array.isArray(byId.data) ? (byId.data[0] ?? null) : byId.data;
+    return { row, error: byId.error };
+  }
+
+  const list = await supabase.rpc("get_public_deals");
+  if (list.error) return { row: null, error: list.error };
+  const rows = Array.isArray(list.data) ? list.data : [];
+  return {
+    row: rows.find((row) => Number(row.id) === Number(id)) ?? null,
+    error: null,
+  };
+}
+
 /**
  * Fetch a single deal by ID from Supabase.
  */
@@ -133,12 +162,7 @@ export function useDeal(id, accessKey = "") {
         return;
       }
 
-      const { data, error: fetchError } = await supabase.rpc(
-        "get_public_deal_by_id",
-        {
-          target_deal_id: parsedId,
-        },
-      );
+      const { row, error: fetchError } = await fetchPublicDealRow(parsedId);
 
       if (cancelled) return;
 
@@ -149,8 +173,6 @@ export function useDeal(id, accessKey = "") {
         setLoading(false);
         return;
       }
-
-      const row = Array.isArray(data) ? (data[0] ?? null) : data;
       setDeal(row ? mapDeal(row) : null);
       setLoading(false);
     }
@@ -188,15 +210,11 @@ export function usePublicDealsByIds(ids) {
 
     Promise.all(
       parsedIds.map(async (id) => {
-        const { data, error: fetchError } = await supabase.rpc(
-          "get_public_deal_by_id",
-          { target_deal_id: id },
-        );
+        const { row, error: fetchError } = await fetchPublicDealRow(id);
         if (fetchError) {
           console.error("[usePublicDealsByIds]", id, fetchError.message);
           return [id, null];
         }
-        const row = Array.isArray(data) ? (data[0] ?? null) : data;
         return [id, row ? mapDeal(row) : null];
       }),
     ).then((entries) => {

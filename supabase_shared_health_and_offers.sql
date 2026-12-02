@@ -22,9 +22,9 @@ ALTER TABLE public.deals
   ADD COLUMN IF NOT EXISTS location_name TEXT,
   ADD COLUMN IF NOT EXISTS location_address TEXT,
   ADD COLUMN IF NOT EXISTS min_spend NUMERIC,
-  ADD COLUMN IF NOT EXISTS sale_extra_percent INTEGER,
+  ADD COLUMN IF NOT EXISTS sale_extra_percent NUMERIC,
   ADD COLUMN IF NOT EXISTS freebie_kind TEXT,
-  ADD COLUMN IF NOT EXISTS offpeak_days INTEGER[],
+  ADD COLUMN IF NOT EXISTS offpeak_days SMALLINT[],
   ADD COLUMN IF NOT EXISTS offpeak_start TIME,
   ADD COLUMN IF NOT EXISTS offpeak_end TIME;
 
@@ -169,9 +169,9 @@ RETURNS TABLE (
   location_name TEXT,
   location_address TEXT,
   min_spend NUMERIC,
-  sale_extra_percent INTEGER,
+  sale_extra_percent NUMERIC,
   freebie_kind TEXT,
-  offpeak_days INTEGER[],
+  offpeak_days SMALLINT[],
   offpeak_start TIME,
   offpeak_end TIME
 )
@@ -203,10 +203,10 @@ AS $$
     (d.end_time IS NOT NULL AND d.end_time < now()) AS is_expired,
     d.location_name,
     d.location_address,
-    d.min_spend,
-    d.sale_extra_percent,
+    d.min_spend::numeric,
+    d.sale_extra_percent::numeric,
     d.freebie_kind,
-    d.offpeak_days,
+    d.offpeak_days::smallint[],
     d.offpeak_start,
     d.offpeak_end
   FROM public.deals d
@@ -244,9 +244,9 @@ RETURNS TABLE (
   location_name TEXT,
   location_address TEXT,
   min_spend NUMERIC,
-  sale_extra_percent INTEGER,
+  sale_extra_percent NUMERIC,
   freebie_kind TEXT,
-  offpeak_days INTEGER[],
+  offpeak_days SMALLINT[],
   offpeak_start TIME,
   offpeak_end TIME
 )
@@ -326,10 +326,10 @@ BEGIN
     (d.end_time IS NOT NULL AND d.end_time < now()) AS is_expired,
     d.location_name,
     d.location_address,
-    d.min_spend,
-    d.sale_extra_percent,
+    d.min_spend::numeric,
+    d.sale_extra_percent::numeric,
     d.freebie_kind,
-    d.offpeak_days,
+    d.offpeak_days::smallint[],
     d.offpeak_start,
     d.offpeak_end
   FROM public.deals d

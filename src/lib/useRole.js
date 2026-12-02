@@ -62,41 +62,46 @@ function delay(ms) {
   });
 }
 
-async function readRoleRow(userId) {
-  let { data: roleRow, error: roleQueryError } = await supabase
-    .from("user_roles")
-    .select("role, is_verified, verified_at")
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (roleQueryError && /verified_at/i.test(roleQueryError.message ?? "")) {
-    const retry = await supabase
-      .from("user_roles")
-      .select("role, is_verified")
-      .eq("user_id", userId)
-      .maybeSingle();
-    roleRow = retry.data;
-    roleQueryError = retry.error;
-  }
-
-  if (roleQueryError) throw roleQueryError;
-  return roleRow;
-}
-
 /**
- * The access token is stored before subscribers run, but a query started
- * inside onAuthStateChange can still go out anonymously. Wait until the
- * client session matches the user we just signed in.
+ * Read user_roles with the access token from the auth callback.
+ * getSession() takes the Supabase auth lock and can time out while sign-in
+ * or a token refresh still holds it. A failed read used to be saved as
+ * "unverified" even when is_verified was true.
  */
-async function waitForAccessToken(userId) {
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user?.id === userId && data.session.access_token) {
-      return true;
+async function readRoleRow(userId, accessToken) {
+  if (!accessToken) throw new Error("Session not ready");
+
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const headers = {
+    apikey: supabaseKey,
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/json",
+  };
+
+  async function fetchRole(columns) {
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(userId)}&select=${columns}`,
+      { headers },
+    );
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message =
+        (body && (body.message || body.error || body.error_description)) ||
+        "Could not load verification status.";
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
     }
-    await delay(80 * (attempt + 1));
+    return Array.isArray(body) ? (body[0] ?? null) : body;
   }
-  return false;
+
+  try {
+    return await fetchRole("role,is_verified,verified_at");
+  } catch (error) {
+    if (!/verified_at/i.test(error?.message ?? "")) throw error;
+    return fetchRole("role,is_verified");
+  }
 }
 
 function clearRoleState(setters) {
@@ -122,6 +127,7 @@ export function useRole() {
   const [sessionUser, setSessionUser] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const userIdRef = useRef(null);
+  const sessionRef = useRef(null);
   const staleExpiryStartedRef = useRef(false);
   const channelRunRef = useRef(0);
   const roleChannelInstanceIdRef = useRef(
@@ -137,6 +143,11 @@ export function useRole() {
     function applySession(event, session) {
       const signedOut =
         event === "SIGNED_OUT" || event === "TOKEN_REFRESH_FAILED";
+      if (signedOut) {
+        sessionRef.current = null;
+      } else if (session?.access_token) {
+        sessionRef.current = session;
+      }
       const nextUser = signedOut ? null : session?.user ?? null;
 
       // A late INITIAL_SESSION from before sign-in can arrive with a null
@@ -251,46 +262,42 @@ export function useRole() {
       setError(null);
 
       try {
-        await waitForAccessToken(userId);
-        if (!active) return;
-
-        if (!staleExpiryStartedRef.current) {
-          staleExpiryStartedRef.current = true;
-          void supabase.rpc("expire_stale_student_verifications").catch(() => {});
-        }
-
-        // An anonymous read returns no row, and get_user_role() then falls
-        // back to "student", which hides Admin / Partner until a reload.
+        // A missed row read must not fall through to get_user_role(), which
+        // returns "student" with no verification flag and paints Unverified.
         let roleRow = null;
         let roleReadError = null;
-        for (let attempt = 0; attempt < 4; attempt += 1) {
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const session = sessionRef.current;
           try {
-            roleRow = await readRoleRow(userId);
+            if (!session?.access_token || session.user?.id !== userId) {
+              throw new Error("Session not ready");
+            }
+            roleRow = await readRoleRow(userId, session.access_token);
             roleReadError = null;
-            if (roleRow?.role) break;
+            break;
           } catch (readError) {
             roleRow = null;
             roleReadError = readError;
           }
-          if (attempt < 3) {
-            await delay(150 * (attempt + 1));
+          if (attempt < 4) {
+            await delay(200 * (attempt + 1));
             if (!active) return;
           }
         }
 
-        let resolvedRole = roleRow?.role ?? null;
-        let resolvedRow = roleRow;
+        if (roleReadError) throw roleReadError;
+        if (!active) return;
 
+        let resolvedRole = roleRow?.role ?? null;
         if (!resolvedRole) {
           const { data: rpcRole, error: rpcError } =
             await supabase.rpc("get_user_role");
           if (!active) return;
-          if (rpcError) throw roleReadError || rpcError;
+          if (rpcError) throw rpcError;
           resolvedRole = rpcRole || "student";
-          resolvedRow = roleRow;
         }
 
-        const fromRow = verificationFromRoleRow(resolvedRole, resolvedRow, null);
+        const fromRow = verificationFromRoleRow(resolvedRole, roleRow, null);
         if (!active) return;
 
         writeRoleCache({
@@ -303,6 +310,11 @@ export function useRole() {
         setIsVerified(fromRow.isVerified);
         setVerifiedAt(fromRow.verifiedAt);
         setLoading(false);
+
+        if (!staleExpiryStartedRef.current) {
+          staleExpiryStartedRef.current = true;
+          void supabase.rpc("expire_stale_student_verifications").catch(() => {});
+        }
       } catch (err) {
         if (!active) return;
         setError(err?.message || "Failed to load user role.");
