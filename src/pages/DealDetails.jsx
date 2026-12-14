@@ -666,11 +666,16 @@ function DealDetails() {
       }
       const { data } = await supabase
         .from("manual_verifications")
-        .select("id")
+        .select("status")
         .eq("user_id", user.id)
-        .in("status", ["pending", "awaiting_confirmation"])
+        .order("created_at", { ascending: false })
         .limit(1);
-      if (active) setVerificationPending((data?.length ?? 0) > 0);
+      const latestStatus = data?.[0]?.status;
+      if (active) {
+        setVerificationPending(
+          latestStatus === "pending" || latestStatus === "awaiting_confirmation",
+        );
+      }
     }
     loadPending();
     return () => {

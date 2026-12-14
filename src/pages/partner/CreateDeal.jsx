@@ -278,7 +278,9 @@ function CreateDeal() {
   const offerFieldError = validateOfferDraft(offerDraft);
   const scheduleFieldError =
     formData.start_time || formData.end_time
-      ? validateSchedule(formData.start_time, formData.end_time)
+      ? validateSchedule(formData.start_time, formData.end_time, {
+          requireFutureEnd: true,
+        })
       : "";
 
   const validate = () => {
@@ -340,7 +342,9 @@ function CreateDeal() {
       return;
     }
 
-    const scheduleError = validateSchedule(formData.start_time, formData.end_time);
+    const scheduleError = validateSchedule(formData.start_time, formData.end_time, {
+      requireFutureEnd: true,
+    });
     if (scheduleError) {
       setError(scheduleError);
       return;

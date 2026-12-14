@@ -139,7 +139,14 @@ export default function PartnerApply() {
 
   const onSubmit = async (event) => {
     event.preventDefault();
-    if (!user?.id || inFlightRef.current) return;
+    if (
+      !user?.id ||
+      inFlightRef.current ||
+      status === "suspended" ||
+      status === "approved"
+    ) {
+      return;
+    }
     inFlightRef.current = true;
     setError("");
     setSubmitted(false);
@@ -287,6 +294,13 @@ export default function PartnerApply() {
               mistake.
             </p>
           )}
+          {status === "approved" && (
+            <p className="bg-primary/10 text-on-background px-4 py-3 rounded-xl text-sm">
+              This application is approved. Refresh the page if the partner
+              portal has not appeared yet. Brand details are edited from your
+              profile once the partner role is active.
+            </p>
+          )}
           {submitted && (
             <p className="bg-primary/10 text-on-background px-4 py-3 rounded-xl text-sm">
               Application sent. You stay a student until an admin approves it.
@@ -382,7 +396,12 @@ export default function PartnerApply() {
 
           <button
             type="submit"
-            disabled={submitting || unavailable || status === "suspended"}
+            disabled={
+              submitting ||
+              unavailable ||
+              status === "suspended" ||
+              status === "approved"
+            }
             className="h-12 rounded-xl bg-primary text-on-primary font-bold disabled:opacity-50"
           >
             {submitting

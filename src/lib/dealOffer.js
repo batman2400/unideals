@@ -125,9 +125,10 @@ export function parseOfferLabel(offerLabel) {
   const freeMatch = normalized.match(/^FREE\s+(.+)$/i);
   if (freeMatch) {
     const freeValue = freeMatch[1].trim();
-    const likelyTrial = /(month|week|day|trial|subscription|pass)/i.test(
-      freeValue,
-    );
+    const likelyTrial =
+      /\b(months?|weeks?|days?|hours?|hrs?|mins?|minutes?|sessions?|class(?:es)?|terms?|semesters?|years?|trials?|subscriptions?|pass(?:es)?)\b/i.test(
+        freeValue,
+      );
 
     return {
       offerType: likelyTrial ? "free_trial" : "free_item",
@@ -178,8 +179,9 @@ export function validateOfferValue(offerType, offerValue, freebieKind = "item") 
 
 /**
  * End must be on or after start. If there is no start, end must be in the future.
+ * `requireFutureEnd` also rejects an end that is already past when a start is set.
  */
-export function validateSchedule(startValue, endValue) {
+export function validateSchedule(startValue, endValue, options = {}) {
   const start = startValue ? new Date(startValue) : null;
   const end = endValue ? new Date(endValue) : null;
   const startOk = start && !Number.isNaN(start.getTime());
@@ -192,7 +194,11 @@ export function validateSchedule(startValue, endValue) {
     return "End date must be on or after the start date.";
   }
 
-  if (!startValue && endOk && end.getTime() <= Date.now()) {
+  if (
+    endOk &&
+    end.getTime() <= Date.now() &&
+    (!startValue || options.requireFutureEnd)
+  ) {
     return "End date must be in the future.";
   }
 

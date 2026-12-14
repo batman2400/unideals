@@ -256,12 +256,18 @@ function StudentVerificationCard({
       .from("manual_verifications")
       .select("id, status, method, reject_reason")
       .eq("user_id", user.id)
-      .in("status", ["pending", "rejected"])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) return null;
-    const next = data ?? null;
+    const latest = data ?? null;
+    const next =
+      latest &&
+      (latest.status === "pending" ||
+        latest.status === "awaiting_confirmation" ||
+        latest.status === "rejected")
+        ? latest
+        : null;
     setRequest(next);
     onInFlightChange?.(next?.status === "pending");
     return next;

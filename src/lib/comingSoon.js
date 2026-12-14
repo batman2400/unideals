@@ -60,6 +60,18 @@ export function formatDealStatusLabel(status) {
   return status || "pending";
 }
 
+/**
+ * Admin lists keep pending and rejected events on their real review status.
+ * Only an approved event is coming soon, finished, or live.
+ */
+export function getAdminEventBucket(event) {
+  const status = String(event?.status || "").toLowerCase();
+  if (status !== "approved") return "other";
+  if (isComingSoonEvent(event)) return "coming_soon";
+  if (isFinishedEvent(event)) return "finished";
+  return "live";
+}
+
 export function isComingSoonEvent(event) {
   if (!event) return false;
   const publishAt = event.publish_at || event.publishAt;

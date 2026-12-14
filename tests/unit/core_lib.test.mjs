@@ -59,6 +59,7 @@ import {
   isFinishedDeal,
   getDealComputedStatus,
   isFinishedEvent,
+  getAdminEventBucket,
 } from "../../src/lib/comingSoon.js";
 
 import { formatVerificationRejectReason } from "../../src/lib/verificationRejectReasons.js";
@@ -223,6 +224,12 @@ test("Deal Offer Logic Unit Tests", async (t) => {
     assert.deepEqual(parseOfferLabel("BOGO"), { offerType: "bogo", offerValue: "" });
     assert.deepEqual(parseOfferLabel("FREE 30-Day Trial"), { offerType: "free_trial", offerValue: "30-Day Trial" });
     assert.deepEqual(parseOfferLabel("FREE Drink"), { offerType: "free_item", offerValue: "Drink" });
+    assert.deepEqual(parseOfferLabel("FREE 1 Hour"), { offerType: "free_trial", offerValue: "1 Hour" });
+    assert.deepEqual(parseOfferLabel("FREE 30 Mins"), { offerType: "free_trial", offerValue: "30 Mins" });
+    assert.deepEqual(parseOfferLabel("FREE 2 Classes"), { offerType: "free_trial", offerValue: "2 Classes" });
+    assert.deepEqual(parseOfferLabel("FREE First Session"), { offerType: "free_trial", offerValue: "First Session" });
+    assert.deepEqual(parseOfferLabel("FREE Mint Tea"), { offerType: "free_item", offerValue: "Mint Tea" });
+    assert.deepEqual(parseOfferLabel("FREE Birthday Cake"), { offerType: "free_item", offerValue: "Birthday Cake" });
     assert.deepEqual(parseOfferLabel("Rs. 1000 OFF"), { offerType: "flat_amount_off", offerValue: "Rs. 1000" });
     assert.deepEqual(parseOfferLabel("Combo Discount"), { offerType: "custom", offerValue: "Combo Discount" });
   });
@@ -250,6 +257,13 @@ test("Deal Offer Logic Unit Tests", async (t) => {
     assert.equal(validateSchedule("2026-09-01", "invalid-date"), "Invalid end date.");
     // End date in the past when no start date given
     assert.equal(validateSchedule(null, "2020-01-01"), "End date must be in the future.");
+    assert.equal(
+      validateSchedule("2020-01-01T00:00", "2020-01-02T00:00", { requireFutureEnd: true }),
+      "End date must be in the future.",
+    );
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const later = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    assert.equal(validateSchedule(soon, later, { requireFutureEnd: true }), "");
   });
 });
 
@@ -382,6 +396,31 @@ test("Coming Soon & Expiration Timing Unit Tests", async (t) => {
     // Event that started 2 hours ago is not finished
     const currentEvent = { start_time: new Date(now.getTime() - 2 * 3600 * 1000).toISOString() };
     assert.equal(isFinishedEvent(currentEvent, now), false);
+  });
+
+  await t.test("getAdminEventBucket keeps pending and rejected events out of coming soon and finished", () => {
+    const future = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+    const past = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    assert.equal(
+      getAdminEventBucket({ status: "pending", start_time: future, publish_at: future }),
+      "other",
+    );
+    assert.equal(
+      getAdminEventBucket({ status: "rejected", start_time: past, end_time: past, publish_at: past }),
+      "other",
+    );
+    assert.equal(
+      getAdminEventBucket({ status: "approved", start_time: future, publish_at: future }),
+      "coming_soon",
+    );
+    assert.equal(
+      getAdminEventBucket({ status: "approved", start_time: past, end_time: past, publish_at: past }),
+      "finished",
+    );
+    assert.equal(
+      getAdminEventBucket({ status: "approved", start_time: future, publish_at: past }),
+      "live",
+    );
   });
 });
 

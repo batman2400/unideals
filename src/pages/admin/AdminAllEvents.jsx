@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useRoleContext } from "../../lib/RoleContext";
 import PortalLayout from "../../layouts/PortalLayout";
-import { isComingSoonEvent, isFinishedEvent } from "../../lib/comingSoon";
+import { getAdminEventBucket } from "../../lib/comingSoon";
 
 function AdminAllEvents({ finishedOnly = false }) {
   const { role, loading: roleLoading } = useRoleContext();
@@ -44,7 +44,7 @@ function AdminAllEvents({ finishedOnly = false }) {
     } else {
       const rows = data || [];
       const filtered = rows.filter((event) => {
-        const finished = isFinishedEvent(event);
+        const finished = getAdminEventBucket(event) === "finished";
         return finishedOnly ? finished : !finished;
       });
       if (finishedOnly) {
@@ -199,16 +199,17 @@ function AdminAllEvents({ finishedOnly = false }) {
               <tbody className="block md:table-row-group divide-y divide-outline-variant/8">
                 {events.map((event) => {
                   const isActing = actingEventId === event.id;
-                  const comingSoon = isComingSoonEvent(event);
-                  const finished = isFinishedEvent(event);
-                  const statusLabel = comingSoon
-                    ? "coming soon"
-                    : finished
-                      ? "finished"
-                      : event.status || "pending";
-                  const statusClass = comingSoon
-                    ? "text-sky-700 bg-sky-50 border-sky-200"
-                    : finished
+                  const bucket = getAdminEventBucket(event);
+                  const statusLabel =
+                    bucket === "coming_soon"
+                      ? "coming soon"
+                      : bucket === "finished"
+                        ? "finished"
+                        : event.status || "pending";
+                  const statusClass =
+                    bucket === "coming_soon"
+                      ? "text-sky-700 bg-sky-50 border-sky-200"
+                      : bucket === "finished"
                       ? "text-on-surface-variant bg-surface-container-high border-outline-variant/50"
                       : event.status === "approved"
                         ? "text-emerald-600 bg-emerald-50 border-emerald-200"
