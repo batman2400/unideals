@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
-import { bearerToken, corsHeaders, escapeHtml, json } from "../_shared/http.ts";
+import { adminKey, bearerToken, corsHeaders, escapeHtml, isServiceCredential, json } from "../_shared/http.ts";
 import {
   MAIL_FOOTER,
   REPLY_TO,
@@ -12,7 +12,7 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+const admin = createClient(SUPABASE_URL, adminKey(SUPABASE_SERVICE_ROLE_KEY), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -27,12 +27,15 @@ serve(async (req) => {
 
   try {
     const jwt = bearerToken(req.headers.get("Authorization"));
-    if (!jwt) {
-      return json({ success: false, error: "Not authenticated." }, 401);
-    }
-
-    const isServiceRole = jwt === SUPABASE_SERVICE_ROLE_KEY;
+    const isServiceRole = isServiceCredential(
+      req,
+      SUPABASE_SERVICE_ROLE_KEY,
+      SUPABASE_URL,
+    );
     if (!isServiceRole) {
+      if (!jwt) {
+        return json({ success: false, error: "Not authenticated." }, 401);
+      }
       const { data: callerData, error: callerError } = await admin.auth.getUser(jwt);
       if (callerError || !callerData?.user) {
         console.error("send-event-approved getUser:", callerError?.message);

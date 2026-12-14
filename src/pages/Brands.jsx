@@ -6,9 +6,10 @@
  * view their deals.
  */
 import { Link, useSearchParams } from "react-router-dom";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useDeals } from "../lib/useDeals";
+import { supabase } from "../lib/supabaseClient";
 import { slugify, SITE_URL, DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_WIDTH, DEFAULT_OG_IMAGE_HEIGHT } from "../lib/seo";
 import DealsLoader from "../components/DealsLoader";
 
@@ -16,24 +17,91 @@ function Brands() {
   const { deals, loading, error } = useDeals();
   const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
+  const [partners, setPartners] = useState([]);
+  const [hiddenNames, setHiddenNames] = useState([]);
 
-  // Build a map of unique brands with their deals
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from("brands")
+      .select("name, category, logo_url, show_in_directory")
+      .eq("status", "approved")
+      .order("name")
+      .then(async (result) => {
+        if (cancelled) return;
+        if (
+          result.error &&
+          /show_in_directory/i.test(result.error.message || "")
+        ) {
+          const fallback = await supabase
+            .from("brands")
+            .select("name, category, logo_url")
+            .eq("status", "approved")
+            .order("name");
+          if (!cancelled && Array.isArray(fallback.data)) setPartners(fallback.data);
+          return;
+        }
+        if (Array.isArray(result.data)) setPartners(result.data);
+      });
+    supabase.rpc("hidden_directory_brand_names").then(({ data }) => {
+      if (!cancelled && Array.isArray(data)) {
+        setHiddenNames(
+          data
+            .map((row) => String(row?.name || "").trim())
+            .filter(Boolean),
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Approved partners stay listed after their last deal ends.
   const brands = useMemo(() => {
-    const brandMap = deals.reduce((acc, deal) => {
-      if (!acc[deal.brand]) {
-        acc[deal.brand] = {
-          name: deal.brand,
+    const brandMap = {};
+    const hidden = new Set(
+      hiddenNames.map((name) => String(name).trim().toLowerCase()).filter(Boolean),
+    );
+
+    for (const partner of partners) {
+      const name = String(partner.name || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (partner.show_in_directory === false) {
+        hidden.add(key);
+        continue;
+      }
+      if (brandMap[key]) continue;
+      brandMap[key] = {
+        name,
+        category: partner.category || "Partner",
+        deals: [],
+        imageUrl: partner.logo_url || "",
+      };
+    }
+
+    for (const deal of deals) {
+      const name = String(deal.brand || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (hidden.has(key)) continue;
+      if (!brandMap[key]) {
+        brandMap[key] = {
+          name,
           category: deal.category,
           deals: [],
           imageUrl: deal.imageUrl,
         };
       }
-      acc[deal.brand].deals.push(deal);
-      return acc;
-    }, {});
+      brandMap[key].deals.push(deal);
+      if (!brandMap[key].imageUrl && deal.imageUrl) {
+        brandMap[key].imageUrl = deal.imageUrl;
+      }
+    }
 
-    return Object.values(brandMap);
-  }, [deals]);
+    return Object.values(brandMap).sort((a, b) => a.name.localeCompare(b.name));
+  }, [deals, hiddenNames, partners]);
 
   const visibleBrands = useMemo(() => {
     if (!query) return brands;
@@ -124,13 +192,19 @@ function Brands() {
             >
               {/* Brand image */}
               <div className="aspect-[16/9] overflow-hidden bg-surface-container">
-                <img
-                  src={brand.imageUrl}
-                  alt={brand.name}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  loading="lazy"
-                  decoding="async"
-                />
+                {brand.imageUrl ? (
+                  <img
+                    src={brand.imageUrl}
+                    alt={brand.name}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center font-headline text-2xl font-extrabold text-primary">
+                    {brand.name.slice(0, 1)}
+                  </div>
+                )}
               </div>
 
               {/* Brand info */}
@@ -144,8 +218,9 @@ function Brands() {
                   {brand.name}
                 </h3>
                 <p className="text-on-surface-variant text-sm mb-4">
-                  {brand.deals.length} exclusive deal
-                  {brand.deals.length !== 1 ? "s" : ""}
+                  {brand.deals.length === 0
+                    ? "No live offers right now"
+                    : `${brand.deals.length} exclusive deal${brand.deals.length !== 1 ? "s" : ""}`}
                 </p>
 
                 <Link

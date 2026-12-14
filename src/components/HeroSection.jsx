@@ -327,7 +327,7 @@ function HeroSection({ searchQuery, onSearchChange }) {
           <input
             id="home-brand-search"
             className="bg-transparent border-none w-full text-2xl font-headline placeholder:text-on-surface-variant/30 focus:ring-0 px-0"
-            placeholder="e.g. Spa Ceylon"
+            placeholder="e.g. Canela Ceylon"
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}

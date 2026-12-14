@@ -73,6 +73,30 @@ async function fetchPublicDeals(supabaseUrl, supabaseKey) {
   }
 }
 
+async function fetchRpc(supabaseUrl, supabaseKey, name) {
+  if (!supabaseUrl || !supabaseKey) return [];
+  const timeout = withTimeout(FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+      signal: timeout.signal,
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  } finally {
+    timeout.clear();
+  }
+}
+
 function toIso(value, fallback) {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toISOString() : fallback;
@@ -156,7 +180,7 @@ export default async function handler(req, res) {
   const now = new Date().toISOString();
 
   try {
-    const [posts, deals, events] = await Promise.all([
+    const [posts, deals, events, hiddenBrands] = await Promise.all([
       // posts has created_at, not updated_at — selecting a missing column 400s.
       fetchTable(
         supabaseUrl,
@@ -169,7 +193,11 @@ export default async function handler(req, res) {
         supabaseKey,
         "events?select=id,created_at,start_time,end_time,publish_at&status=eq.approved",
       ),
+      fetchRpc(supabaseUrl, supabaseKey, "hidden_directory_brand_names"),
     ]);
+    const hiddenSlugs = new Set(
+      hiddenBrands.map((brand) => slugify(brand.name)).filter(Boolean),
+    );
 
     const dealEntries = deals.map((deal) =>
       urlEntry(`${SITE_URL}/deals/${deal.id}`, {
@@ -207,7 +235,9 @@ export default async function handler(req, res) {
       }
       if (deal.brand) {
         const slug = slugify(deal.brand);
-        if (slug && !brandSlugs.has(slug)) brandSlugs.set(slug, dealDate);
+        if (slug && !hiddenSlugs.has(slug) && !brandSlugs.has(slug)) {
+          brandSlugs.set(slug, dealDate);
+        }
       }
     });
 

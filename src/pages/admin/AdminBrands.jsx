@@ -23,6 +23,7 @@ function AdminBrands() {
   const [tiktokHandle, setTiktokHandle] = useState("");
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState("");
+  const [showInDirectory, setShowInDirectory] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -36,6 +37,7 @@ function AdminBrands() {
   const [editTiktokHandle, setEditTiktokHandle] = useState("");
   const [editLogoFile, setEditLogoFile] = useState(null);
   const [editLogoPreview, setEditLogoPreview] = useState("");
+  const [editShowInDirectory, setEditShowInDirectory] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [isEditDragging, setIsEditDragging] = useState(false);
 
@@ -147,6 +149,7 @@ function AdminBrands() {
           instagram_handle: instagramHandle.trim() || null,
           tiktok_handle: tiktokHandle.trim() || null,
           logo_url: uploadedLogoUrl,
+          show_in_directory: showInDirectory,
         },
       ]);
 
@@ -162,6 +165,7 @@ function AdminBrands() {
         setTiktokHandle("");
         setLogoFile(null);
         setLogoPreview("");
+        setShowInDirectory(true);
         showMsg(`Brand "${name}" created successfully.`);
         fetchBrands();
       }
@@ -186,6 +190,7 @@ function AdminBrands() {
     setEditTiktokHandle(brand.tiktok_handle || "");
     setEditLogoPreview(brand.logo_url || "");
     setEditLogoFile(null);
+    setEditShowInDirectory(brand.show_in_directory !== false);
     setError("");
   };
 
@@ -232,6 +237,7 @@ function AdminBrands() {
           instagram_handle: editInstagramHandle.trim() || null,
           tiktok_handle: editTiktokHandle.trim() || null,
           logo_url: uploadedLogoUrl,
+          show_in_directory: editShowInDirectory,
         })
         .eq("id", editingBrand.id);
 
@@ -251,6 +257,30 @@ function AdminBrands() {
         setUpdating(false);
       }
     }
+  };
+
+  const toggleDirectory = async (brand, event) => {
+    event.stopPropagation();
+    const next = brand.show_in_directory === false;
+    setError("");
+    const { error: updateError } = await supabase
+      .from("brands")
+      .update({ show_in_directory: next })
+      .eq("id", brand.id);
+    if (updateError) {
+      setError(updateError.message || "Couldn't update directory visibility.");
+      return;
+    }
+    setBrands((current) =>
+      current.map((row) =>
+        row.id === brand.id ? { ...row, show_in_directory: next } : row,
+      ),
+    );
+    showMsg(
+      next
+        ? `${brand.name} is visible in the student directory.`
+        : `${brand.name} is hidden from the student directory.`,
+    );
   };
 
   const handleDelete = async () => {
@@ -472,6 +502,19 @@ function AdminBrands() {
               </div>
             </div>
 
+            <label className="flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface-container-low/50 px-4 py-3">
+              <input
+                type="checkbox"
+                checked={showInDirectory}
+                onChange={(e) => setShowInDirectory(e.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                <span className="block text-sm font-bold text-on-background">Show in student directory</span>
+                <span className="block text-xs text-on-surface-variant">Turn this off for test accounts. They stay approved and can still sign in.</span>
+              </span>
+            </label>
+
             {error && !editingBrand && (
               <div className="mt-4 bg-error/10 border border-error/20 rounded-xl px-4 py-3">
                 <p className="text-error text-sm font-bold">{error}</p>
@@ -568,11 +611,18 @@ function AdminBrands() {
                 )}
 
                 {/* Footer Platform Stats (Placeholder / Aggregated mock) */}
-                <div className="mt-auto pt-3 border-t border-outline-variant/10 flex items-center justify-between text-xs text-on-surface-variant/70 font-bold uppercase tracking-wider">
-                  <div className="flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px] text-emerald-500">local_activity</span>
-                    Active Deals
-                  </div>
+                <div className="mt-auto pt-3 border-t border-outline-variant/10 flex items-center justify-between gap-3 text-xs text-on-surface-variant/70 font-bold uppercase tracking-wider">
+                  <button
+                    type="button"
+                    onClick={(event) => toggleDirectory(b, event)}
+                    className={`normal-case tracking-normal rounded-full px-3 py-1 text-xs font-bold ${
+                      b.show_in_directory === false
+                        ? "bg-amber-50 text-amber-800"
+                        : "bg-emerald-50 text-emerald-800"
+                    }`}
+                  >
+                    {b.show_in_directory === false ? "Hidden from students" : "Shown to students"}
+                  </button>
                   <span>Click to Edit →</span>
                 </div>
               </div>
@@ -644,6 +694,19 @@ function AdminBrands() {
                     className="w-full bg-surface-container-low border border-outline-variant/20 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none min-h-[100px] transition-all"
                   />
                 </div>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface-container-low/50 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={editShowInDirectory}
+                    onChange={(e) => setEditShowInDirectory(e.target.checked)}
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="block text-sm font-bold text-on-background">Show in student directory</span>
+                    <span className="block text-xs text-on-surface-variant">Hidden brands stay approved. Students will not see them on brand lists or brand pages.</span>
+                  </span>
+                </label>
 
                 <div className="p-5 rounded-2xl bg-surface-container-low/50 border border-outline-variant/20 space-y-4">
                   <h4 className="text-xs font-bold text-on-background uppercase tracking-wider flex items-center gap-2 border-b border-outline-variant/10 pb-3">

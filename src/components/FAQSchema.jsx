@@ -17,7 +17,7 @@ export const DEFAULT_HOME_FAQS = [
   },
   {
     question: "Which brands give student discounts in Sri Lanka?",
-    answer: "Browse Deals, Brands, and Categories on Uni Deals for live offers from partners including Spa Ceylon, Tea Avenue, and leading tech, fashion, dining, and wellness brands across Sri Lanka. New discounts are regularly added for verified students."
+    answer: "Browse Deals, Brands, and Categories on Uni Deals for live offers from partners including Canela Ceylon, F.O.A, and leading tech, fashion, dining, and wellness brands across Sri Lanka. New discounts are regularly added for verified students."
   },
   {
     question: "Is my university email eligible for student deals?",

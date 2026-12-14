@@ -22,23 +22,53 @@ export default function BrandPage() {
   const { deals, loading, error } = useDeals();
   const { savedIds, loading: savedLoading, toggleSave } = useSavedDealIds();
   const [brandRecord, setBrandRecord] = useState(undefined);
+  const [unlisted, setUnlisted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadBrand() {
-      const { data, error: brandError } = await supabase
+      setUnlisted(false);
+      let { data, error: brandError } = await supabase
         .from("brands")
-        .select("id, name, logo_url, description, category, website_url");
+        .select("id, name, logo_url, description, category, website_url, show_in_directory");
+
+      if (
+        brandError &&
+        /show_in_directory/i.test(brandError.message || "")
+      ) {
+        const fallback = await supabase
+          .from("brands")
+          .select("id, name, logo_url, description, category, website_url");
+        data = fallback.data;
+        brandError = fallback.error;
+      }
 
       if (cancelled) return;
 
       if (brandError || !Array.isArray(data)) {
+        const { data: hiddenRows } = await supabase.rpc("hidden_directory_brand_names");
+        if (cancelled) return;
+        const hiddenSlug = (Array.isArray(hiddenRows) ? hiddenRows : []).some(
+          (row) => slugify(row?.name) === brandId,
+        );
+        setUnlisted(hiddenSlug);
         setBrandRecord(null);
         return;
       }
 
+      const { data: hiddenRows } = await supabase.rpc("hidden_directory_brand_names");
+      if (cancelled) return;
+      const hiddenSlug = (Array.isArray(hiddenRows) ? hiddenRows : []).some(
+        (row) => slugify(row?.name) === brandId,
+      );
       const match = data.find((row) => slugify(row.name) === brandId);
+      if (hiddenSlug || match?.show_in_directory === false) {
+        setUnlisted(true);
+        setBrandRecord(null);
+        return;
+      }
+      setUnlisted(false);
       setBrandRecord(match || null);
     }
 
@@ -52,10 +82,12 @@ export default function BrandPage() {
   // Prefer the brands table (works even with 0 live deals). Fall back to
   // deal.brand so a slug still resolves if the table fetch fails.
   const brandName = useMemo(() => {
+    if (brandRecord === undefined) return null;
+    if (unlisted) return null;
     if (brandRecord?.name) return brandRecord.name;
     const match = deals.find((deal) => slugify(deal.brand) === brandId);
     return match ? match.brand : null;
-  }, [brandRecord, deals, brandId]);
+  }, [brandRecord, deals, brandId, unlisted]);
 
   const brandDeals = useMemo(() => {
     if (!brandName) return [];
